@@ -1,0 +1,344 @@
+<!DOCTYPE html>
+<html lang="en">
+
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0">
+    <title>Smart QR Generator</title>
+
+    <!-- Browser Tab Title -->
+    <title>Smart QR Generator | CodedShadow</title>
+
+    <!-- Browser Tab Logo (Favicon) -->
+    <link rel="icon" type="image/svg+xml" href="favicon.svg">
+
+    <!-- Browser Theme -->
+    <meta name="theme-color" content="#0b1120">
+
+    <!-- Browser Description -->
+    <meta name="description" content="Generate smart QR codes with automatic website and app logo detection.">
+    <script src="https://cdnjs.cloudflare.com/ajax/libs/qrcodejs/1.0.0/qrcode.min.js"></script>
+
+    <style>
+        * {
+            box-sizing: border-box;
+            margin: 0;
+            padding: 0;
+            font-family: Arial, sans-serif
+        }
+
+        body {
+            min-height: 100vh;
+            background: #0b1120;
+            color: #fff;
+            display: grid;
+            place-items: center;
+            padding: 20px
+        }
+
+        .container {
+            width: 100%;
+            max-width: 450px;
+            background: #151f32;
+            border: 1px solid #26354d;
+            border-radius: 18px;
+            padding: 28px;
+            text-align: center
+        }
+
+        h1 {
+            font-size: 27px;
+            margin-bottom: 8px
+        }
+
+        h1 span {
+            color: #22d3ee
+        }
+
+        .subtitle {
+            color: #94a3b8;
+            font-size: 14px;
+            margin-bottom: 25px
+        }
+
+        textarea {
+            width: 100%;
+            height: 100px;
+            padding: 14px;
+            border-radius: 10px;
+            background: #0b1120;
+            border: 1px solid #334155;
+            color: white;
+            resize: vertical;
+            outline: none;
+            font-size: 14px
+        }
+
+        textarea:focus {
+            border-color: #22d3ee
+        }
+
+        button {
+            width: 100%;
+            padding: 14px;
+            margin-top: 14px;
+            border: 0;
+            border-radius: 9px;
+            background: #06b6d4;
+            color: #06121d;
+            font-weight: bold;
+            font-size: 15px;
+            cursor: pointer
+        }
+
+        button:hover {
+            background: #22d3ee
+        }
+
+        .secondary {
+            background: #26354d;
+            color: white
+        }
+
+        #detected {
+            margin-top: 18px;
+            display: none;
+            align-items: center;
+            justify-content: center;
+            gap: 10px;
+            color: #cbd5e1;
+            font-size: 13px
+        }
+
+        #detected img {
+            width: 27px;
+            height: 27px;
+            object-fit: contain;
+            background: white;
+            border-radius: 6px;
+            padding: 3px
+        }
+
+        #preview {
+            display: none;
+            width: fit-content;
+            background: white;
+            padding: 12px;
+            border-radius: 10px;
+            margin: 22px auto
+        }
+
+        #result {
+            display: block;
+            width: 250px;
+            height: 250px
+        }
+
+        #status {
+            font-size: 13px;
+            color: #22d3ee;
+            margin-top: 15px
+        }
+
+        .footer {
+            font-size: 12px;
+            color: #64748b;
+            margin-top: 22px
+        }
+    </style>
+</head>
+
+
+<body>
+    <div class="container">
+
+        <h1>Smart <span>QR Generator</span></h1>
+        <p class="subtitle">Generate QR codes with automatic website logos.</p>
+
+        <label for="qrText">Website URL or text</label>
+        <textarea id="qrText" placeholder="Paste your website URL or enter text..."></textarea>
+
+        <div id="detected">
+            <img id="siteIcon" src="" alt="Website logo">
+            <span id="siteName"></span>
+        </div>
+
+        <button onclick="generateQR()">Generate QR Code</button>
+
+        <div id="preview">
+            <canvas id="result" width="500" height="500"></canvas>
+        </div>
+
+        <button class="secondary" onclick="downloadQR()">Download QR PNG</button>
+
+        <p id="status"></p>
+
+        <div class="footer">Smart QR Generator · HTML CSS JavaScript</div>
+
+    </div>
+
+    <script>
+        const logos = {
+            "instagram.com": "https://cdn.simpleicons.org/instagram/E4405F",
+            "youtube.com": "https://cdn.simpleicons.org/youtube/FF0000",
+            "youtu.be": "https://cdn.simpleicons.org/youtube/FF0000",
+            "facebook.com": "https://cdn.simpleicons.org/facebook/1877F2",
+            "whatsapp.com": "https://cdn.simpleicons.org/whatsapp/25D366",
+            "wa.me": "https://cdn.simpleicons.org/whatsapp/25D366",
+            "github.com": "https://cdn.simpleicons.org/github/181717",
+            "google.com": "https://cdn.simpleicons.org/google/4285F4",
+            "linkedin.com": "https://cdn.simpleicons.org/linkedin/0A66C2",
+            "x.com": "https://cdn.simpleicons.org/x/000000",
+            "twitter.com": "https://cdn.simpleicons.org/x/000000",
+            "reddit.com": "https://cdn.simpleicons.org/reddit/FF4500",
+            "spotify.com": "https://cdn.simpleicons.org/spotify/1DB954",
+            "telegram.org": "https://cdn.simpleicons.org/telegram/26A5E4",
+            "t.me": "https://cdn.simpleicons.org/telegram/26A5E4",
+            "snapchat.com": "https://cdn.simpleicons.org/snapchat/FFFC00",
+            "pinterest.com": "https://cdn.simpleicons.org/pinterest/BD081C",
+            "discord.com": "https://cdn.simpleicons.org/discord/5865F2",
+            "amazon.in": "https://cdn.simpleicons.org/amazon/FF9900",
+            "amazon.com": "https://cdn.simpleicons.org/amazon/FF9900"
+        };
+
+        let qrReady = false;
+        let currentLogo = null;
+
+        function getDomain(url) {
+            try {
+                return new URL(url).hostname.toLowerCase().replace(/^www\./, "");
+            } catch (e) { return null }
+        }
+
+        function getLogo(domain) {
+            if (!domain) return null;
+
+            if (logos[domain]) return logos[domain];
+
+            // Fallback: website favicon
+            return "https://www.google.com/s2/favicons?domain=" + encodeURIComponent(domain) + "&sz=128";
+        }
+
+        function loadImage(src) {
+            return new Promise(resolve => {
+                if (!src) { resolve(null); return; }
+
+                const img = new Image();
+                img.crossOrigin = "anonymous";
+                img.onload = () => resolve(img);
+                img.onerror = () => resolve(null);
+                img.src = src;
+            });
+        }
+
+        async function generateQR() {
+            const text = document.getElementById("qrText").value.trim();
+            const status = document.getElementById("status");
+            const detected = document.getElementById("detected");
+            const preview = document.getElementById("preview");
+
+            if (!text) {
+                status.textContent = "Please enter a URL or text first.";
+                return;
+            }
+
+            if (typeof QRCode === "undefined") {
+                status.textContent = "QR library unavailable. Check your internet.";
+                return;
+            }
+
+            status.textContent = "Generating QR code...";
+            qrReady = false;
+            detected.style.display = "none";
+            preview.style.display = "none";
+
+            const domain = getDomain(text);
+            let logo = null;
+
+            if (domain) {
+                const logoURL = getLogo(domain);
+                logo = await loadImage(logoURL);
+
+                if (logo) {
+                    document.getElementById("siteIcon").src = logoURL;
+                    document.getElementById("siteName").textContent =
+                        "Detected: " + domain;
+                    detected.style.display = "flex";
+                } else {
+                    detected.style.display = "flex";
+                    document.getElementById("siteIcon").src =
+                        "https://www.google.com/s2/favicons?domain=google.com&sz=64";
+                    document.getElementById("siteName").textContent =
+                        "Website detected: " + domain;
+                }
+            }
+
+            const temp = document.createElement("div");
+
+            try {
+                new QRCode(temp, {
+                    text: text,
+                    width: 500,
+                    height: 500,
+                    correctLevel: QRCode.CorrectLevel.H
+                });
+            } catch (e) {
+                status.textContent = "Unable to generate QR code.";
+                return;
+            }
+
+            setTimeout(async () => {
+                const qrCanvas = temp.querySelector("canvas");
+
+                if (!qrCanvas) {
+                    status.textContent = "QR generation failed.";
+                    return;
+                }
+
+                const canvas = document.getElementById("result");
+                const ctx = canvas.getContext("2d");
+
+                ctx.fillStyle = "#ffffff";
+                ctx.fillRect(0, 0, 500, 500);
+                ctx.drawImage(qrCanvas, 0, 0, 500, 500);
+
+                if (logo) {
+                    const size = 100;
+                    const x = 200, y = 200;
+
+                    ctx.fillStyle = "#ffffff";
+                    ctx.beginPath();
+                    ctx.roundRect(x - 12, y - 12, size + 24, size + 24, 16);
+                    ctx.fill();
+
+                    const scale = Math.min(size / logo.width, size / logo.height);
+                    const w = logo.width * scale;
+                    const h = logo.height * scale;
+
+                    ctx.drawImage(logo, x + (size - w) / 2, y + (size - h) / 2, w, h);
+                }
+
+                currentLogo = logo;
+                qrReady = true;
+                preview.style.display = "block";
+                status.textContent = "QR code generated successfully!";
+            }, 150);
+        }
+
+        function downloadQR() {
+            if (!qrReady) {
+                document.getElementById("status").textContent =
+                    "Generate a QR code first.";
+                return;
+            }
+
+            const link = document.createElement("a");
+            link.download = "smart-qr-code.png";
+            link.href = document.getElementById("result").toDataURL("image/png");
+            link.click();
+        }
+    </script>
+
+</body>
+
+</html>
